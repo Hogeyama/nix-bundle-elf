@@ -174,6 +174,13 @@ first use.
 4. Sets the binary's RPATH to `$ORIGIN/../lib` and interpreter to a placeholder.
 5. Creates a self-extracting script that patches the interpreter at runtime via `dd`.
 
+With `--format lambda`, steps 4 and 5 are replaced by writing a zip whose
+`bootstrap` uses `./lib` as its interpreter directory and search path. The
+Lambda runtime sets `LD_LIBRARY_PATH` to directories that contain the host's
+glibc, and the loader consults `DT_RUNPATH` only after `LD_LIBRARY_PATH`, so
+in this format `bootstrap` and the bundled libraries get a `DT_RPATH`
+(`patchelf --force-rpath`), which takes precedence.
+
 ### preload strategy
 
 1. Same dependency resolution as rpath.

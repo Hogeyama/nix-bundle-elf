@@ -44,7 +44,9 @@ export function bundleRpath(argv: string[]): void {
     const deps = gatherAllDeps(config, tmpdir);
 
     // Copy and patch libs
-    copyAndPatchLibs(deps.libs, deps.interpreterPath, outDir);
+    copyAndPatchLibs(deps.libs, deps.interpreterPath, outDir, {
+      forceRpath: config.format === "lambda",
+    });
 
     // Copy includes
     copyIncludes(config.includes, outDir);
@@ -119,7 +121,9 @@ function bundleLambda(
   copyFileSync(target, `${outDir}/bootstrap`);
   chmodSync(`${outDir}/bootstrap`, 0o755);
   patchelf.setInterpreter(`${outDir}/bootstrap`, `./lib/${interpreterBasename}`);
-  patchelf.setRpath(`${outDir}/bootstrap`, "./lib");
+  // The Lambda runtime sets LD_LIBRARY_PATH to directories that contain the
+  // host's glibc. A DT_RUNPATH would be searched after them, so use DT_RPATH.
+  patchelf.setRpath(`${outDir}/bootstrap`, "./lib", { force: true });
   chmodSync(`${outDir}/bootstrap`, 0o555);
 
   // Create zip (strip .zip suffix if present — zip adds it automatically)

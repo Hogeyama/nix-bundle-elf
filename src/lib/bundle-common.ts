@@ -386,9 +386,18 @@ export function copyIncludes(includes: Array<{ src: string; dest: string }>, out
 
 /**
  * Copy libraries to out/lib/, patch their RUNPATH to $ORIGIN, and copy interpreter.
+ *
+ * With `forceRpath`, the libraries get a DT_RPATH instead, so that they find
+ * each other even when LD_LIBRARY_PATH lists directories holding other
+ * versions of the same libraries.
  */
-export function copyAndPatchLibs(libs: string[], interpreterPath: string, outDir: string): void {
-  copyAndPatchLibsTo(libs, interpreterPath, `${outDir}/lib`);
+export function copyAndPatchLibs(
+  libs: string[],
+  interpreterPath: string,
+  outDir: string,
+  opts: { forceRpath?: boolean } = {},
+): void {
+  copyAndPatchLibsTo(libs, interpreterPath, `${outDir}/lib`, opts);
 }
 
 /**
@@ -404,21 +413,26 @@ export function copyAndPatchLibsNamed(
   copyAndPatchLibsTo(libs, interpreterPath, `${outDir}/lib-${name}`);
 }
 
-function copyAndPatchLibsTo(libs: string[], interpreterPath: string, libDir: string): void {
+function copyAndPatchLibsTo(
+  libs: string[],
+  interpreterPath: string,
+  libDir: string,
+  opts: { forceRpath?: boolean } = {},
+): void {
   mkdirSync(libDir, { recursive: true });
 
   // Copy interpreter
   copyFileSync(interpreterPath, `${libDir}/${basename(interpreterPath)}`);
 
   log("==> Bundling");
-  log("  Patching library RUNPATH");
+  log(`  Patching library ${opts.forceRpath ? "RPATH" : "RUNPATH"}`);
 
   for (const libfile of libs) {
     const libb = basename(libfile);
     const dest = `${libDir}/${libb}`;
     copyFileSync(libfile, dest);
     chmodSync(dest, 0o755);
-    patchelf.setRpath(dest, "$ORIGIN");
+    patchelf.setRpath(dest, "$ORIGIN", { force: opts.forceRpath });
     chmodSync(dest, 0o555);
   }
 }

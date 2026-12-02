@@ -62,9 +62,16 @@ export function setInterpreter(binary: string, interpreter: string): void {
   runMut(["--set-interpreter", interpreter, binary]);
 }
 
-/** Set RPATH/RUNPATH. */
-export function setRpath(binary: string, rpath: string): void {
-  runMut(["--set-rpath", rpath, binary]);
+/**
+ * Set the library search path.
+ *
+ * By default patchelf writes DT_RUNPATH, which the loader consults only after
+ * LD_LIBRARY_PATH. With `force`, it writes DT_RPATH instead, which takes
+ * precedence over LD_LIBRARY_PATH.
+ */
+export function setRpath(binary: string, rpath: string, opts: { force?: boolean } = {}): void {
+  const forceArgs = opts.force ? ["--force-rpath"] : [];
+  runMut(["--set-rpath", rpath, ...forceArgs, binary]);
 }
 
 // CLI mode: print all metadata for a given binary

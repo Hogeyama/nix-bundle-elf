@@ -484,7 +484,7 @@ in
   # Lambda zip の構造と transitive 依存を確認
   lambda-zip-structure = pkgs.runCommand "check-lambda-zip-structure"
     {
-      nativeBuildInputs = [ pkgs.unzip pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
+      nativeBuildInputs = [ pkgs.unzip pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.binutils ];
     }
     ''
       workdir="$TMPDIR/lambda-check"
@@ -504,6 +504,16 @@ in
       so_count=$(find "$workdir/lib" -name '*.so*' | wc -l)
       echo "Found $so_count shared libraries"
       [ "$so_count" -ge 5 ]
+
+      # Lambda は LD_LIBRARY_PATH にホストの glibc を含むディレクトリを設定する。
+      # RUNPATH は LD_LIBRARY_PATH より後に探索されるので、RPATH でなければならない
+      for f in "$workdir/bootstrap" "$workdir"/lib/*.so*; do
+        if readelf -d "$f" | grep -q '(RUNPATH)'; then
+          echo "FAIL: $f has DT_RUNPATH" >&2
+          exit 1
+        fi
+      done
+      readelf -d "$workdir/bootstrap" | grep -q '(RPATH).*\[\./lib\]'
 
       echo "PASS: lambda-zip-structure ($so_count shared libs)"
       mkdir -p $out
